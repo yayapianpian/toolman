@@ -8,558 +8,428 @@
 <meta property="og:title" content="工具人｜線上抽獎轉盤・隨機分組・擲骰子" />
 <meta property="og:description" content="免費線上抽獎轉盤、隨機分組、3D 擲骰子工具，免下載直接用。" />
 <meta property="og:type" content="website" />
-<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 <style>
+  :root {
+    --bg: #231A33; --card: #2F2447; --ink: #F5F1FF; --sub: #A99CC7;
+    --gold: #F5CE42; --line: #453763; --panel: #261D3D;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
-  * { -webkit-tap-highlight-color: transparent; }
-  input, textarea, button { font-family: inherit; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1200px 600px at 50% -10%, #3A2D57, var(--bg));
+    font-family: 'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    color: var(--ink);
+    padding: 28px 16px 48px;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  .head { text-align: center; margin-bottom: 22px; }
+  .eyebrow { font-size: 12px; letter-spacing: 5px; color: var(--gold); font-weight: 800; }
+  h1 { margin: 4px 0 0; font-size: 28px; font-weight: 900; }
+  .tagline { font-size: 14px; color: var(--sub); margin-top: 4px; }
+  .tabs { display: flex; gap: 8px; background: rgba(0,0,0,.25); border-radius: 14px; padding: 4px; margin-bottom: 22px; }
+  .tabs button {
+    flex: 1; padding: 11px 0; border-radius: 11px; border: none;
+    background: transparent; color: var(--sub); font-size: 15px; font-weight: 800;
+    cursor: pointer; font-family: inherit;
+  }
+  .tabs button.on { background: var(--card); color: var(--ink); }
+  .page { display: none; }
+  .page.on { display: block; }
+  .btn-main {
+    width: 100%; padding: 15px 0; border-radius: 16px; border: none;
+    background: linear-gradient(135deg, var(--gold), #F2A03D);
+    color: #3A2B00; font-size: 18px; font-weight: 900; cursor: pointer;
+    letter-spacing: 2px; font-family: inherit;
+  }
+  .btn-main:disabled { background: #4A3D6B; color: var(--sub); cursor: default; }
+  .label { font-size: 13px; color: var(--sub); font-weight: 700; margin-bottom: 6px; }
+  textarea {
+    width: 100%; background: var(--panel); border: 1.5px solid var(--line);
+    border-radius: 14px; color: var(--ink); font-size: 16px; padding: 12px;
+    outline: none; resize: vertical; font-family: inherit; line-height: 1.7;
+  }
+  .hint { font-size: 12.5px; color: var(--sub); text-align: center; margin-top: 10px; }
+
+  /* 轉盤 */
+  .wheel-box { position: relative; width: 300px; margin: 0 auto 20px; }
+  .pointer {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 14px solid transparent;
+    border-right: 14px solid transparent; border-top: 24px solid var(--gold);
+    z-index: 2; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4));
+  }
+  #wheelSvg {
+    display: block; border-radius: 50%;
+    box-shadow: 0 0 0 8px #3A2D57, 0 12px 40px rgba(0,0,0,.45);
+  }
+  .winner-box {
+    text-align: center; background: linear-gradient(135deg,#F5CE42,#F2A03D);
+    border-radius: 18px; padding: 18px 16px; margin-bottom: 16px; display: none;
+  }
+  .winner-box.on { display: block; }
+  .winner-box .small { font-size: 13px; font-weight: 800; color: #5C4400; }
+  .winner-box .name { font-size: 34px; font-weight: 900; color: #3A2B00; margin: 2px 0 10px; word-break: break-all; }
+  .winner-box button {
+    padding: 9px 18px; border-radius: 999px; border: none; background: #3A2B00;
+    color: var(--gold); font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit;
+  }
+  .mb18 { margin-bottom: 18px; }
+
+  /* 分組 */
+  .gc-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; justify-content: center; }
+  .gc-row .txt { font-size: 14px; color: var(--sub); font-weight: 700; }
+  .stepper {
+    width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: transparent; color: var(--gold); font-size: 20px; font-weight: 900;
+    cursor: pointer; font-family: inherit;
+  }
+  #groupCount {
+    width: 74px; text-align: center; padding: 10px 6px; font-size: 18px; font-weight: 900;
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px;
+    color: var(--ink); outline: none; font-family: inherit;
+  }
+  #groupResult { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .group-card { background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; }
+  .group-card .gt { font-size: 13px; font-weight: 900; margin-bottom: 6px; }
+  .group-card .gm { font-size: 15px; font-weight: 700; line-height: 1.8; }
+
+  /* 骰子 */
+  .dice-count { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; justify-content: center; }
+  .dice-count .txt { font-size: 14px; color: var(--sub); font-weight: 700; }
+  .dice-count button {
+    width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: transparent; color: var(--sub); font-size: 16px; font-weight: 900;
+    cursor: pointer; font-family: inherit;
+  }
+  .dice-count button.on { border-color: var(--gold); background: var(--gold); color: #3A2B00; }
+  #diceStage {
+    display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; align-items: center;
+    padding: 34px 12px; background: var(--panel); border: 1.5px solid var(--line);
+    border-radius: 20px; margin-bottom: 16px; cursor: pointer; min-height: 130px;
+  }
+  .die-scene { width: 84px; height: 84px; perspective: 420px; }
+  .die-cube {
+    width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+    transition: transform 1.3s cubic-bezier(.18,.75,.22,1);
+  }
+  .die-face {
+    position: absolute; width: 84px; height: 84px;
+    background: linear-gradient(145deg,#FFFFFF,#E2DDEF);
+    border-radius: 16px; border: 1px solid #C9C2DC;
+    box-shadow: inset 0 -4px 8px rgba(0,0,0,.10);
+    display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr);
+    padding: 11px; backface-visibility: hidden;
+  }
+  .pip-cell { display: flex; align-items: center; justify-content: center; }
+  .pip {
+    width: 13px; height: 13px; border-radius: 50%; background: #2A2140;
+    box-shadow: inset 0 2px 3px rgba(0,0,0,.35);
+  }
+  .pip.red { background: #C0392B; }
+  .total-row { text-align: center; margin-bottom: 18px; }
+  .total-row .txt { font-size: 14px; color: var(--sub); font-weight: 700; }
+  .total-row .num { font-size: 34px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
-<div id="root"></div>
-<script type="text/babel" data-presets="react">
-const { useState, useMemo, useRef } = React;
+<div class="wrap">
+  <div class="head">
+    <div class="eyebrow">TOOLMAN</div>
+    <h1>工具人</h1>
+    <div class="tagline">轉盤抽籤・隨機分組・線上骰子</div>
+  </div>
 
-const WHEEL_COLORS = [
-  "#E85D4A", "#F2A03D", "#F5CE42", "#7CB65B",
-  "#3FA7A3", "#4A7FD4", "#8B6BC7", "#D45A9E",
-];
+  <div class="tabs">
+    <button id="tabWheel" class="on">🎰 轉盤</button>
+    <button id="tabGroup">👥 分組</button>
+    <button id="tabDice">🎲 骰子</button>
+  </div>
 
-const C = {
-  bg: "#231A33",
-  card: "#2F2447",
-  ink: "#F5F1FF",
-  sub: "#A99CC7",
-  gold: "#F5CE42",
-  line: "#453763",
-};
+  <!-- 轉盤 -->
+  <div class="page on" id="pageWheel">
+    <div class="wheel-box">
+      <div class="pointer"></div>
+      <svg id="wheelSvg" width="300" height="300" viewBox="0 0 300 300"></svg>
+    </div>
+    <div class="winner-box" id="winnerBox">
+      <div class="small">🎉 就是你！</div>
+      <div class="name" id="winnerName"></div>
+      <button id="removeWinner">移除這位，繼續抽下一位</button>
+    </div>
+    <button class="btn-main mb18" id="spinBtn">開始抽獎 🎰</button>
+    <div class="label">參加名單（一行一個，共 <span id="nameCount">0</span> 位）</div>
+    <textarea id="namesWheel" rows="6"></textarea>
+  </div>
 
-const DEFAULT_NAMES = "小明\n小華\n阿傑\n小美\n阿豪\n小婷";
+  <!-- 分組 -->
+  <div class="page" id="pageGroup">
+    <div class="gc-row">
+      <span class="txt">分成</span>
+      <button class="stepper" id="gcMinus">−</button>
+      <input type="number" inputmode="numeric" min="2" id="groupCount" value="2" />
+      <button class="stepper" id="gcPlus">＋</button>
+      <span class="txt">組</span>
+    </div>
+    <button class="btn-main mb18" id="shuffleBtn">隨機分組 🔀</button>
+    <div id="groupResult"></div>
+    <div class="label">參加名單（一行一個，共 <span id="nameCount2">0</span> 位）</div>
+    <textarea id="namesGroup" rows="6"></textarea>
+  </div>
 
-function parseNames(text) {
-  return text.split("\n").map((s) => s.trim()).filter(Boolean);
+  <!-- 骰子 -->
+  <div class="page" id="pageDice">
+    <div class="dice-count">
+      <span class="txt">骰子數</span>
+      <button data-n="1">1</button><button data-n="2" class="on">2</button><button data-n="3">3</button>
+      <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+    </div>
+    <div id="diceStage"></div>
+    <div class="total-row"><span class="txt">總點數　</span><span class="num" id="diceTotal">0</span></div>
+    <button class="btn-main" id="rollBtn">擲骰子 🎲</button>
+    <div class="hint">點骰子區域也可以直接擲</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+var COLORS = ["#E85D4A","#F2A03D","#F5CE42","#7CB65B","#3FA7A3","#4A7FD4","#8B6BC7","#D45A9E"];
+var BG = "#231A33";
+
+function $(id){ return document.getElementById(id); }
+function parseNames(t){
+  return t.split("\n").map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 0; });
 }
 
-// ===== 轉盤 =====
-function Wheel({ namesText, setNamesText }) {
-  const names = useMemo(() => parseNames(namesText), [namesText]);
-  const [rotation, setRotation] = useState(0);
-  const [spinning, setSpinning] = useState(false);
-  const [winner, setWinner] = useState(null);
-  const rotRef = useRef(0);
-
-  const n = names.length;
-  const slice = 360 / Math.max(n, 1);
-
-  const spin = () => {
-    if (spinning || n < 2) return;
-    setWinner(null);
-    const extra = 360 * (5 + Math.floor(Math.random() * 3)) + Math.random() * 360;
-    const target = rotRef.current + extra;
-    rotRef.current = target;
-    setRotation(target);
-    setSpinning(true);
-    setTimeout(() => {
-      const norm = ((target % 360) + 360) % 360;
-      const pointerAngle = (360 - norm + 270) % 360;
-      const idx = Math.floor(pointerAngle / slice) % n;
-      setWinner(names[idx]);
-      setSpinning(false);
-    }, 4600);
-  };
-
-  const removeWinner = () => {
-    if (!winner) return;
-    const remaining = names.filter((x) => x !== winner);
-    setNamesText(remaining.join("\n"));
-    setWinner(null);
-  };
-
-  const size = 300;
-  const r = size / 2;
-  const cx = r, cy = r;
-
-  const arcs = names.map((name, i) => {
-    const a0 = ((i * slice - 90) * Math.PI) / 180;
-    const a1 = (((i + 1) * slice - 90) * Math.PI) / 180;
-    const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
-    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
-    const large = slice > 180 ? 1 : 0;
-    const mid = ((i + 0.5) * slice - 90) * (Math.PI / 180);
-    const tx = cx + r * 0.62 * Math.cos(mid);
-    const ty = cy + r * 0.62 * Math.sin(mid);
-    const label = name.length > 6 ? name.slice(0, 5) + "…" : name;
-    return (
-      <g key={i}>
-        <path
-          d={`M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`}
-          fill={WHEEL_COLORS[i % WHEEL_COLORS.length]}
-          stroke={C.bg}
-          strokeWidth="2"
-        />
-        <text
-          x={tx}
-          y={ty}
-          fill="#fff"
-          fontSize={n > 12 ? 11 : 14}
-          fontWeight="800"
-          textAnchor="middle"
-          dominantBaseline="middle"
-          transform={`rotate(${(i + 0.5) * slice} ${tx} ${ty})`}
-          style={{ pointerEvents: "none" }}
-        >
-          {label}
-        </text>
-      </g>
-    );
+/* ===== 分頁切換 ===== */
+var tabs = [["tabWheel","pageWheel"],["tabGroup","pageGroup"],["tabDice","pageDice"]];
+tabs.forEach(function(pair){
+  $(pair[0]).addEventListener("click", function(){
+    tabs.forEach(function(p){
+      $(p[0]).classList.toggle("on", p[0] === pair[0]);
+      $(p[1]).classList.toggle("on", p[1] === pair[1]);
+    });
   });
+});
 
-  return (
-    <div>
-      <div style={{ position: "relative", width: size, margin: "0 auto 20px" }}>
-        <div
-          style={{
-            position: "absolute",
-            top: -6,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: 0,
-            height: 0,
-            borderLeft: "14px solid transparent",
-            borderRight: "14px solid transparent",
-            borderTop: `24px solid ${C.gold}`,
-            zIndex: 2,
-            filter: "drop-shadow(0 2px 4px rgba(0,0,0,.4))",
-          }}
-        />
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          style={{
-            display: "block",
-            borderRadius: "50%",
-            boxShadow: "0 0 0 8px #3A2D57, 0 12px 40px rgba(0,0,0,.45)",
-            transform: `rotate(${rotation}deg)`,
-            transition: spinning ? "transform 4.5s cubic-bezier(.12,.68,.09,1)" : "none",
-          }}
-        >
-          {n >= 2 ? arcs : <circle cx={cx} cy={cy} r={r} fill={C.card} />}
-          <circle cx={cx} cy={cy} r={26} fill={C.bg} stroke={C.gold} strokeWidth="3" />
-          <text x={cx} y={cy + 1} fill={C.gold} fontSize="15" fontWeight="900" textAnchor="middle" dominantBaseline="middle">GO</text>
-        </svg>
-        <button
-          onClick={spin}
-          aria-label="開始抽獎"
-          style={{ position: "absolute", inset: 0, background: "transparent", border: "none", borderRadius: "50%", cursor: n >= 2 && !spinning ? "pointer" : "default" }}
-        />
-      </div>
+/* ===== 名單（兩個分頁共用同步） ===== */
+var DEFAULT_NAMES = "小明\n小華\n阿傑\n小美\n阿豪\n小婷";
+$("namesWheel").value = DEFAULT_NAMES;
+$("namesGroup").value = DEFAULT_NAMES;
 
-      {winner && !spinning && (
-        <div style={{ textAlign: "center", background: "linear-gradient(135deg,#F5CE42,#F2A03D)", borderRadius: 18, padding: "18px 16px", marginBottom: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: "#5C4400" }}>🎉 就是你！</div>
-          <div style={{ fontSize: 34, fontWeight: 900, color: "#3A2B00", margin: "2px 0 10px", wordBreak: "break-all" }}>{winner}</div>
-          <button
-            onClick={removeWinner}
-            style={{ padding: "9px 18px", borderRadius: 999, border: "none", background: "#3A2B00", color: "#F5CE42", fontSize: 14, fontWeight: 800, cursor: "pointer" }}
-          >
-            移除這位，繼續抽下一位
-          </button>
-        </div>
-      )}
-
-      <button
-        onClick={spin}
-        disabled={spinning || n < 2}
-        style={{
-          width: "100%",
-          padding: "15px 0",
-          borderRadius: 16,
-          border: "none",
-          background: spinning || n < 2 ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
-          color: spinning || n < 2 ? C.sub : "#3A2B00",
-          fontSize: 18,
-          fontWeight: 900,
-          cursor: spinning || n < 2 ? "default" : "pointer",
-          marginBottom: 18,
-          letterSpacing: 2,
-        }}
-      >
-        {spinning ? "轉動中…" : n < 2 ? "至少輸入 2 個名字" : "開始抽獎 🎰"}
-      </button>
-
-      <div style={{ fontSize: 13, color: C.sub, fontWeight: 700, marginBottom: 6 }}>
-        參加名單（一行一個，共 {n} 位）
-      </div>
-      <textarea
-        value={namesText}
-        onChange={(e) => setNamesText(e.target.value)}
-        rows={6}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          background: "#261D3D",
-          border: `1.5px solid ${C.line}`,
-          borderRadius: 14,
-          color: C.ink,
-          fontSize: 16,
-          padding: 12,
-          outline: "none",
-          resize: "vertical",
-          fontFamily: "inherit",
-          lineHeight: 1.7,
-        }}
-      />
-    </div>
-  );
+function syncNames(from){
+  var v = from.value;
+  $("namesWheel").value = v;
+  $("namesGroup").value = v;
+  var n = parseNames(v).length;
+  $("nameCount").textContent = n;
+  $("nameCount2").textContent = n;
+  drawWheel();
+  updateSpinBtn();
 }
+$("namesWheel").addEventListener("input", function(){ syncNames(this); });
+$("namesGroup").addEventListener("input", function(){ syncNames(this); });
 
-// ===== 分組 =====
-function Grouper({ namesText, setNamesText }) {
-  const names = useMemo(() => parseNames(namesText), [namesText]);
-  const [groupCount, setGroupCount] = useState("2");
-  const [groups, setGroups] = useState(null);
-  const gc = Math.max(parseInt(groupCount) || 0, 0);
-  const valid = gc >= 2 && names.length >= gc;
+/* ===== 轉盤 ===== */
+var rotation = 0;
+var spinning = false;
 
-  const shuffle = () => {
-    if (!valid) return;
-    const arr = [...names];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
+function drawWheel(){
+  var names = parseNames($("namesWheel").value);
+  var n = names.length;
+  var svg = $("wheelSvg");
+  var size = 300, r = 150, cx = 150, cy = 150;
+  var parts = [];
+  if (n >= 2) {
+    var slice = 360 / n;
+    for (var i = 0; i < n; i++) {
+      var a0 = (i * slice - 90) * Math.PI / 180;
+      var a1 = ((i + 1) * slice - 90) * Math.PI / 180;
+      var x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+      var x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      var large = slice > 180 ? 1 : 0;
+      var mid = ((i + 0.5) * slice - 90) * Math.PI / 180;
+      var tx = cx + r * 0.62 * Math.cos(mid);
+      var ty = cy + r * 0.62 * Math.sin(mid);
+      var label = names[i].length > 6 ? names[i].slice(0,5) + "…" : names[i];
+      var fs = n > 12 ? 11 : 14;
+      parts.push('<path d="M '+cx+' '+cy+' L '+x0.toFixed(2)+' '+y0.toFixed(2)+' A '+r+' '+r+' 0 '+large+' 1 '+x1.toFixed(2)+' '+y1.toFixed(2)+' Z" fill="'+COLORS[i % COLORS.length]+'" stroke="'+BG+'" stroke-width="2"/>');
+      parts.push('<text x="'+tx.toFixed(2)+'" y="'+ty.toFixed(2)+'" fill="#fff" font-size="'+fs+'" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate('+((i+0.5)*slice).toFixed(2)+' '+tx.toFixed(2)+' '+ty.toFixed(2)+')">'+label.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</text>');
     }
-    const g = Array.from({ length: gc }, () => []);
-    arr.forEach((name, i) => g[i % gc].push(name));
-    setGroups(g);
-  };
-
-  return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, justifyContent: "center" }}>
-        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>分成</span>
-        <button
-          onClick={() => setGroupCount(String(Math.max(gc - 1, 2)))}
-          style={{ width: 42, height: 42, borderRadius: 12, border: `1.5px solid ${C.line}`, background: "transparent", color: C.gold, fontSize: 20, fontWeight: 900, cursor: "pointer" }}
-        >
-          −
-        </button>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={2}
-          value={groupCount}
-          onChange={(e) => setGroupCount(e.target.value)}
-          style={{ width: 74, textAlign: "center", padding: "10px 6px", fontSize: 18, fontWeight: 900, background: "#261D3D", border: `1.5px solid ${C.line}`, borderRadius: 12, color: C.ink, outline: "none", boxSizing: "border-box" }}
-        />
-        <button
-          onClick={() => setGroupCount(String(Math.max(gc + 1, 2)))}
-          style={{ width: 42, height: 42, borderRadius: 12, border: `1.5px solid ${C.line}`, background: "transparent", color: C.gold, fontSize: 20, fontWeight: 900, cursor: "pointer" }}
-        >
-          ＋
-        </button>
-        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>組</span>
-      </div>
-
-      <button
-        onClick={shuffle}
-        disabled={!valid}
-        style={{
-          width: "100%",
-          padding: "15px 0",
-          borderRadius: 16,
-          border: "none",
-          background: !valid ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
-          color: !valid ? C.sub : "#3A2B00",
-          fontSize: 18,
-          fontWeight: 900,
-          cursor: !valid ? "default" : "pointer",
-          marginBottom: 18,
-          letterSpacing: 2,
-        }}
-      >
-        {gc < 2 ? "至少分 2 組" : names.length < gc ? "名單人數要 ≥ 組數" : "隨機分組 🔀"}
-      </button>
-
-      {groups && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
-          {groups.map((g, i) => (
-            <div key={i} style={{ background: "#261D3D", border: `1.5px solid ${C.line}`, borderRadius: 14, padding: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: WHEEL_COLORS[i % WHEEL_COLORS.length], marginBottom: 6 }}>
-                第 {i + 1} 組（{g.length} 人）
-              </div>
-              <div style={{ fontSize: 15, color: C.ink, fontWeight: 700, lineHeight: 1.8 }}>
-                {g.join("、")}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div style={{ fontSize: 13, color: C.sub, fontWeight: 700, marginBottom: 6 }}>
-        參加名單（一行一個，共 {names.length} 位）
-      </div>
-      <textarea
-        value={namesText}
-        onChange={(e) => setNamesText(e.target.value)}
-        rows={6}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          background: "#261D3D",
-          border: `1.5px solid ${C.line}`,
-          borderRadius: 14,
-          color: C.ink,
-          fontSize: 16,
-          padding: 12,
-          outline: "none",
-          resize: "vertical",
-          fontFamily: "inherit",
-          lineHeight: 1.7,
-        }}
-      />
-    </div>
-  );
+  } else {
+    parts.push('<circle cx="150" cy="150" r="150" fill="#2F2447"/>');
+  }
+  parts.push('<circle cx="150" cy="150" r="26" fill="'+BG+'" stroke="#F5CE42" stroke-width="3"/>');
+  parts.push('<text x="150" y="151" fill="#F5CE42" font-size="15" font-weight="900" text-anchor="middle" dominant-baseline="middle">GO</text>');
+  svg.innerHTML = parts.join("");
 }
 
-// ===== 骰子 =====
-const PIPS = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
+function updateSpinBtn(){
+  var n = parseNames($("namesWheel").value).length;
+  var btn = $("spinBtn");
+  if (spinning) { btn.textContent = "轉動中…"; btn.disabled = true; }
+  else if (n < 2) { btn.textContent = "至少輸入 2 個名字"; btn.disabled = true; }
+  else { btn.textContent = "開始抽獎 🎰"; btn.disabled = false; }
+}
+
+function spin(){
+  var names = parseNames($("namesWheel").value);
+  var n = names.length;
+  if (spinning || n < 2) return;
+  $("winnerBox").classList.remove("on");
+  var extra = 360 * (5 + Math.floor(Math.random() * 3)) + Math.random() * 360;
+  rotation += extra;
+  spinning = true;
+  updateSpinBtn();
+  var svg = $("wheelSvg");
+  svg.style.transition = "transform 4.5s cubic-bezier(.12,.68,.09,1)";
+  svg.style.transform = "rotate(" + rotation + "deg)";
+  setTimeout(function(){
+    var norm = ((rotation % 360) + 360) % 360;
+    var pointerAngle = (360 - norm + 270) % 360;
+    var slice = 360 / n;
+    var idx = Math.floor(pointerAngle / slice) % n;
+    $("winnerName").textContent = names[idx];
+    $("winnerBox").classList.add("on");
+    spinning = false;
+    updateSpinBtn();
+  }, 4600);
+}
+
+$("spinBtn").addEventListener("click", spin);
+$("wheelSvg").addEventListener("click", spin);
+$("removeWinner").addEventListener("click", function(){
+  var w = $("winnerName").textContent;
+  var remaining = parseNames($("namesWheel").value).filter(function(x){ return x !== w; });
+  $("namesWheel").value = remaining.join("\n");
+  syncNames($("namesWheel"));
+  $("winnerBox").classList.remove("on");
+});
+
+/* ===== 分組 ===== */
+function gcVal(){
+  var v = parseInt($("groupCount").value, 10);
+  return isNaN(v) ? 0 : Math.max(v, 0);
+}
+function updateShuffleBtn(){
+  var names = parseNames($("namesGroup").value);
+  var gc = gcVal();
+  var btn = $("shuffleBtn");
+  if (gc < 2) { btn.textContent = "至少分 2 組"; btn.disabled = true; }
+  else if (names.length < gc) { btn.textContent = "名單人數要 ≥ 組數"; btn.disabled = true; }
+  else { btn.textContent = "隨機分組 🔀"; btn.disabled = false; }
+}
+$("gcMinus").addEventListener("click", function(){ $("groupCount").value = Math.max(gcVal() - 1, 2); updateShuffleBtn(); });
+$("gcPlus").addEventListener("click", function(){ $("groupCount").value = Math.max(gcVal() + 1, 2); updateShuffleBtn(); });
+$("groupCount").addEventListener("input", updateShuffleBtn);
+$("namesGroup").addEventListener("input", updateShuffleBtn);
+$("namesWheel").addEventListener("input", updateShuffleBtn);
+
+$("shuffleBtn").addEventListener("click", function(){
+  var names = parseNames($("namesGroup").value);
+  var gc = gcVal();
+  if (gc < 2 || names.length < gc) return;
+  for (var i = names.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = names[i]; names[i] = names[j]; names[j] = tmp;
+  }
+  var groups = [];
+  for (var g = 0; g < gc; g++) groups.push([]);
+  names.forEach(function(name, idx){ groups[idx % gc].push(name); });
+  var html = groups.map(function(g2, gi){
+    var members = g2.map(function(m){ return m.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }).join("、");
+    return '<div class="group-card"><div class="gt" style="color:'+COLORS[gi % COLORS.length]+'">第 '+(gi+1)+' 組（'+g2.length+' 人）</div><div class="gm">'+members+'</div></div>';
+  }).join("");
+  $("groupResult").innerHTML = html;
+});
+
+/* ===== 骰子 ===== */
+var PIPS = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+var ORIENT = { 1:[0,0], 2:[-90,0], 3:[0,-90], 4:[0,90], 5:[90,0], 6:[0,180] };
+var FACE_TRANSFORMS = {
+  1: "translateZ(42px)",
+  6: "rotateY(180deg) translateZ(42px)",
+  3: "rotateY(90deg) translateZ(42px)",
+  4: "rotateY(-90deg) translateZ(42px)",
+  2: "rotateX(90deg) translateZ(42px)",
+  5: "rotateX(-90deg) translateZ(42px)"
 };
+var diceState = [];
+var diceRolling = false;
 
-function DieFace({ value, style }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        width: 84,
-        height: 84,
-        background: "linear-gradient(145deg,#FFFFFF,#E2DDEF)",
-        borderRadius: 16,
-        border: "1px solid #C9C2DC",
-        boxShadow: "inset 0 -4px 8px rgba(0,0,0,.10)",
-        display: "grid",
-        gridTemplateColumns: "repeat(3,1fr)",
-        gridTemplateRows: "repeat(3,1fr)",
-        padding: 11,
-        boxSizing: "border-box",
-        backfaceVisibility: "hidden",
-        ...style,
-      }}
-    >
-      {Array.from({ length: 9 }, (_, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {PIPS[value].includes(i) && (
-            <div
-              style={{
-                width: 13,
-                height: 13,
-                borderRadius: "50%",
-                background: value === 1 ? "#C0392B" : "#2A2140",
-                boxShadow: "inset 0 2px 3px rgba(0,0,0,.35)",
-              }}
-            />
-          )}
-        </div>
-      ))}
-    </div>
-  );
+function makeDie(){
+  var v = 1 + Math.floor(Math.random() * 6);
+  return { v: v, x: ORIENT[v][0], y: ORIENT[v][1] };
 }
 
-const ORIENT = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
-
-function Dice() {
-  const [count, setCount] = useState(2);
-  const makeDie = () => {
-    const v = 1 + Math.floor(Math.random() * 6);
-    return { v, x: ORIENT[v][0], y: ORIENT[v][1] };
-  };
-  const [dice, setDice] = useState(() => [makeDie(), makeDie()]);
-  const [rolling, setRolling] = useState(false);
-
-  const roll = () => {
-    if (rolling) return;
-    setRolling(true);
-    setDice((arr) =>
-      arr.map((d) => {
-        const v = 1 + Math.floor(Math.random() * 6);
-        const spinsX = 360 * (2 + Math.floor(Math.random() * 3));
-        const spinsY = 360 * (2 + Math.floor(Math.random() * 3));
-        const baseX = Math.ceil((d.x + 1) / 360) * 360;
-        const baseY = Math.ceil((d.y + 1) / 360) * 360;
-        return { v, x: baseX + spinsX + ORIENT[v][0], y: baseY + spinsY + ORIENT[v][1] };
-      })
-    );
-    setTimeout(() => setRolling(false), 1500);
-  };
-
-  const changeCount = (k) => {
-    setCount(k);
-    setDice(Array.from({ length: k }, makeDie));
-  };
-
-  const total = dice.reduce((s, d) => s + d.v, 0);
-
-  return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, justifyContent: "center" }}>
-        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>骰子數</span>
-        {[1, 2, 3, 4, 5, 6].map((k) => (
-          <button
-            key={k}
-            onClick={() => changeCount(k)}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              border: `1.5px solid ${count === k ? C.gold : C.line}`,
-              background: count === k ? C.gold : "transparent",
-              color: count === k ? "#3A2B00" : C.sub,
-              fontSize: 16,
-              fontWeight: 900,
-              cursor: "pointer",
-            }}
-          >
-            {k}
-          </button>
-        ))}
-      </div>
-
-      <div
-        onClick={roll}
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 26,
-          justifyContent: "center",
-          alignItems: "center",
-          padding: "34px 12px",
-          background: "#261D3D",
-          border: `1.5px solid ${C.line}`,
-          borderRadius: 20,
-          marginBottom: 16,
-          cursor: "pointer",
-          minHeight: 130,
-        }}
-      >
-        {dice.map((d, i) => (
-          <div key={i} style={{ width: 84, height: 84, perspective: 420 }}>
-            <div
-              style={{
-                width: "100%",
-                height: "100%",
-                position: "relative",
-                transformStyle: "preserve-3d",
-                transform: `rotateX(${d.x}deg) rotateY(${d.y}deg)`,
-                transition: `transform ${1.2 + i * 0.12}s cubic-bezier(.18,.75,.22,1)`,
-              }}
-            >
-              <DieFace value={1} style={{ transform: "translateZ(42px)" }} />
-              <DieFace value={6} style={{ transform: "rotateY(180deg) translateZ(42px)" }} />
-              <DieFace value={3} style={{ transform: "rotateY(90deg) translateZ(42px)" }} />
-              <DieFace value={4} style={{ transform: "rotateY(-90deg) translateZ(42px)" }} />
-              <DieFace value={2} style={{ transform: "rotateX(90deg) translateZ(42px)" }} />
-              <DieFace value={5} style={{ transform: "rotateX(-90deg) translateZ(42px)" }} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ textAlign: "center", marginBottom: 18 }}>
-        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>總點數　</span>
-        <span style={{ fontSize: 34, fontWeight: 900, color: C.gold, fontVariantNumeric: "tabular-nums" }}>
-          {rolling ? "…" : total}
-        </span>
-      </div>
-
-      <button
-        onClick={roll}
-        disabled={rolling}
-        style={{
-          width: "100%",
-          padding: "15px 0",
-          borderRadius: 16,
-          border: "none",
-          background: rolling ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
-          color: rolling ? C.sub : "#3A2B00",
-          fontSize: 18,
-          fontWeight: 900,
-          cursor: rolling ? "default" : "pointer",
-          letterSpacing: 2,
-        }}
-      >
-        {rolling ? "擲骰中…" : "擲骰子 🎲"}
-      </button>
-      <div style={{ fontSize: 12.5, color: C.sub, textAlign: "center", marginTop: 10 }}>
-        點骰子區域也可以直接擲
-      </div>
-    </div>
-  );
+function faceHtml(value){
+  var cells = "";
+  for (var i = 0; i < 9; i++) {
+    var pip = PIPS[value].indexOf(i) >= 0 ? '<div class="pip' + (value === 1 ? ' red' : '') + '"></div>' : "";
+    cells += '<div class="pip-cell">' + pip + '</div>';
+  }
+  return '<div class="die-face" style="transform:' + FACE_TRANSFORMS[value] + '">' + cells + '</div>';
 }
 
-function App() {
-  const [tab, setTab] = useState("wheel");
-  const [namesText, setNamesText] = useState(DEFAULT_NAMES);
-
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: `radial-gradient(1200px 600px at 50% -10%, #3A2D57, ${C.bg})`,
-        fontFamily: "'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif",
-        padding: "28px 16px 48px",
-        boxSizing: "border-box",
-      }}
-    >
-      <div style={{ maxWidth: 560, margin: "0 auto" }}>
-        <div style={{ textAlign: "center", marginBottom: 22 }}>
-          <div style={{ fontSize: 12, letterSpacing: 5, color: C.gold, fontWeight: 800 }}>TOOLMAN</div>
-          <h1 style={{ margin: "4px 0 0", fontSize: 28, fontWeight: 900, color: C.ink }}>工具人</h1>
-          <div style={{ fontSize: 14, color: C.sub, marginTop: 4 }}>轉盤抽籤・隨機分組・線上骰子</div>
-        </div>
-
-        <div style={{ display: "flex", gap: 8, background: "rgba(0,0,0,.25)", borderRadius: 14, padding: 4, marginBottom: 22 }}>
-          {[
-            ["wheel", "🎰 轉盤"],
-            ["group", "👥 分組"],
-            ["dice", "🎲 骰子"],
-          ].map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setTab(k)}
-              style={{
-                flex: 1,
-                padding: "11px 0",
-                borderRadius: 11,
-                border: "none",
-                background: tab === k ? C.card : "transparent",
-                color: tab === k ? C.ink : C.sub,
-                fontSize: 15,
-                fontWeight: 800,
-                cursor: "pointer",
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {tab === "wheel" && <Wheel namesText={namesText} setNamesText={setNamesText} />}
-        {tab === "group" && <Grouper namesText={namesText} setNamesText={setNamesText} />}
-        {tab === "dice" && <Dice />}
-      </div>
-    </div>
-  );
+function buildDice(count){
+  diceState = [];
+  var html = "";
+  for (var i = 0; i < count; i++) {
+    diceState.push(makeDie());
+    var faces = "";
+    for (var v = 1; v <= 6; v++) faces += faceHtml(v);
+    html += '<div class="die-scene"><div class="die-cube" id="cube'+i+'" style="transition-duration:'+(1.2 + i*0.12)+'s">'+faces+'</div></div>';
+  }
+  $("diceStage").innerHTML = html;
+  diceState.forEach(function(d, i){
+    $("cube"+i).style.transform = "rotateX("+d.x+"deg) rotateY("+d.y+"deg)";
+  });
+  updateTotal(false);
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+function updateTotal(rolling){
+  if (rolling) { $("diceTotal").textContent = "…"; return; }
+  var sum = diceState.reduce(function(s, d){ return s + d.v; }, 0);
+  $("diceTotal").textContent = sum;
+}
+
+function roll(){
+  if (diceRolling) return;
+  diceRolling = true;
+  updateTotal(true);
+  diceState = diceState.map(function(d, i){
+    var v = 1 + Math.floor(Math.random() * 6);
+    var spinsX = 360 * (2 + Math.floor(Math.random() * 3));
+    var spinsY = 360 * (2 + Math.floor(Math.random() * 3));
+    var baseX = Math.ceil((d.x + 1) / 360) * 360;
+    var baseY = Math.ceil((d.y + 1) / 360) * 360;
+    var nd = { v: v, x: baseX + spinsX + ORIENT[v][0], y: baseY + spinsY + ORIENT[v][1] };
+    $("cube"+i).style.transform = "rotateX("+nd.x+"deg) rotateY("+nd.y+"deg)";
+    return nd;
+  });
+  var btn = $("rollBtn");
+  btn.textContent = "擲骰中…"; btn.disabled = true;
+  setTimeout(function(){
+    diceRolling = false;
+    updateTotal(false);
+    btn.textContent = "擲骰子 🎲"; btn.disabled = false;
+  }, 1500);
+}
+
+document.querySelectorAll(".dice-count button").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll(".dice-count button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    buildDice(parseInt(b.getAttribute("data-n"), 10));
+  });
+});
+$("rollBtn").addEventListener("click", roll);
+$("diceStage").addEventListener("click", roll);
+
+/* ===== 初始化 ===== */
+syncNames($("namesWheel"));
+updateShuffleBtn();
+buildDice(2);
 </script>
 </body>
 </html>
