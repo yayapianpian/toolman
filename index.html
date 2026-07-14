@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>工具人｜線上抽獎轉盤・隨機分組・擲骰子</title>
+<meta name="description" content="免費線上抽獎轉盤、隨機分組、3D 擲骰子工具。輸入名單一鍵抽籤，聚會、課堂、直播抽獎都好用，手機電腦免下載直接玩。" />
+<meta property="og:title" content="工具人｜線上抽獎轉盤・隨機分組・擲骰子" />
+<meta property="og:description" content="免費線上抽獎轉盤、隨機分組、3D 擲骰子工具，免下載直接用。" />
+<meta property="og:type" content="website" />
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; }
+  * { -webkit-tap-highlight-color: transparent; }
+  input, textarea, button { font-family: inherit; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useRef } = React;
+
+const WHEEL_COLORS = [
+  "#E85D4A", "#F2A03D", "#F5CE42", "#7CB65B",
+  "#3FA7A3", "#4A7FD4", "#8B6BC7", "#D45A9E",
+];
+
+const C = {
+  bg: "#231A33",
+  card: "#2F2447",
+  ink: "#F5F1FF",
+  sub: "#A99CC7",
+  gold: "#F5CE42",
+  line: "#453763",
+};
+
+const DEFAULT_NAMES = "小明\n小華\n阿傑\n小美\n阿豪\n小婷";
+
+function parseNames(text) {
+  return text.split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
+// ===== 轉盤 =====
+function Wheel({ namesText, setNamesText }) {
+  const names = useMemo(() => parseNames(namesText), [namesText]);
+  const [rotation, setRotation] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [winner, setWinner] = useState(null);
+  const rotRef = useRef(0);
+
+  const n = names.length;
+  const slice = 360 / Math.max(n, 1);
+
+  const spin = () => {
+    if (spinning || n < 2) return;
+    setWinner(null);
+    const extra = 360 * (5 + Math.floor(Math.random() * 3)) + Math.random() * 360;
+    const target = rotRef.current + extra;
+    rotRef.current = target;
+    setRotation(target);
+    setSpinning(true);
+    setTimeout(() => {
+      const norm = ((target % 360) + 360) % 360;
+      const pointerAngle = (360 - norm + 270) % 360;
+      const idx = Math.floor(pointerAngle / slice) % n;
+      setWinner(names[idx]);
+      setSpinning(false);
+    }, 4600);
+  };
+
+  const removeWinner = () => {
+    if (!winner) return;
+    const remaining = names.filter((x) => x !== winner);
+    setNamesText(remaining.join("\n"));
+    setWinner(null);
+  };
+
+  const size = 300;
+  const r = size / 2;
+  const cx = r, cy = r;
+
+  const arcs = names.map((name, i) => {
+    const a0 = ((i * slice - 90) * Math.PI) / 180;
+    const a1 = (((i + 1) * slice - 90) * Math.PI) / 180;
+    const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+    const large = slice > 180 ? 1 : 0;
+    const mid = ((i + 0.5) * slice - 90) * (Math.PI / 180);
+    const tx = cx + r * 0.62 * Math.cos(mid);
+    const ty = cy + r * 0.62 * Math.sin(mid);
+    const label = name.length > 6 ? name.slice(0, 5) + "…" : name;
+    return (
+      <g key={i}>
+        <path
+          d={`M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`}
+          fill={WHEEL_COLORS[i % WHEEL_COLORS.length]}
+          stroke={C.bg}
+          strokeWidth="2"
+        />
+        <text
+          x={tx}
+          y={ty}
+          fill="#fff"
+          fontSize={n > 12 ? 11 : 14}
+          fontWeight="800"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          transform={`rotate(${(i + 0.5) * slice} ${tx} ${ty})`}
+          style={{ pointerEvents: "none" }}
+        >
+          {label}
+        </text>
+      </g>
+    );
+  });
+
+  return (
+    <div>
+      <div style={{ position: "relative", width: size, margin: "0 auto 20px" }}>
+        <div
+          style={{
+            position: "absolute",
+            top: -6,
+            left: "50%",
+            transform: "translateX(-50%)",
+            width: 0,
+            height: 0,
+            borderLeft: "14px solid transparent",
+            borderRight: "14px solid transparent",
+            borderTop: `24px solid ${C.gold}`,
+            zIndex: 2,
+            filter: "drop-shadow(0 2px 4px rgba(0,0,0,.4))",
+          }}
+        />
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          style={{
+            display: "block",
+            borderRadius: "50%",
+            boxShadow: "0 0 0 8px #3A2D57, 0 12px 40px rgba(0,0,0,.45)",
+            transform: `rotate(${rotation}deg)`,
+            transition: spinning ? "transform 4.5s cubic-bezier(.12,.68,.09,1)" : "none",
+          }}
+        >
+          {n >= 2 ? arcs : <circle cx={cx} cy={cy} r={r} fill={C.card} />}
+          <circle cx={cx} cy={cy} r={26} fill={C.bg} stroke={C.gold} strokeWidth="3" />
+          <text x={cx} y={cy + 1} fill={C.gold} fontSize="15" fontWeight="900" textAnchor="middle" dominantBaseline="middle">GO</text>
+        </svg>
+        <button
+          onClick={spin}
+          aria-label="開始抽獎"
+          style={{ position: "absolute", inset: 0, background: "transparent", border: "none", borderRadius: "50%", cursor: n >= 2 && !spinning ? "pointer" : "default" }}
+        />
+      </div>
+
+      {winner && !spinning && (
+        <div style={{ textAlign: "center", background: "linear-gradient(135deg,#F5CE42,#F2A03D)", borderRadius: 18, padding: "18px 16px", marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "#5C4400" }}>🎉 就是你！</div>
+          <div style={{ fontSize: 34, fontWeight: 900, color: "#3A2B00", margin: "2px 0 10px", wordBreak: "break-all" }}>{winner}</div>
+          <button
+            onClick={removeWinner}
+            style={{ padding: "9px 18px", borderRadius: 999, border: "none", background: "#3A2B00", color: "#F5CE42", fontSize: 14, fontWeight: 800, cursor: "pointer" }}
+          >
+            移除這位，繼續抽下一位
+          </button>
+        </div>
+      )}
+
+      <button
+        onClick={spin}
+        disabled={spinning || n < 2}
+        style={{
+          width: "100%",
+          padding: "15px 0",
+          borderRadius: 16,
+          border: "none",
+          background: spinning || n < 2 ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
+          color: spinning || n < 2 ? C.sub : "#3A2B00",
+          fontSize: 18,
+          fontWeight: 900,
+          cursor: spinning || n < 2 ? "default" : "pointer",
+          marginBottom: 18,
+          letterSpacing: 2,
+        }}
+      >
+        {spinning ? "轉動中…" : n < 2 ? "至少輸入 2 個名字" : "開始抽獎 🎰"}
+      </button>
+
+      <div style={{ fontSize: 13, color: C.sub, fontWeight: 700, marginBottom: 6 }}>
+        參加名單（一行一個，共 {n} 位）
+      </div>
+      <textarea
+        value={namesText}
+        onChange={(e) => setNamesText(e.target.value)}
+        rows={6}
+        style={{
+          width: "100%",
+          boxSizing: "border-box",
+          background: "#261D3D",
+          border: `1.5px solid ${C.line}`,
+          borderRadius: 14,
+          color: C.ink,
+          fontSize: 16,
+          padding: 12,
+          outline: "none",
+          resize: "vertical",
+          fontFamily: "inherit",
+          lineHeight: 1.7,
+        }}
+      />
+    </div>
+  );
+}
+
+// ===== 分組 =====
+function Grouper({ namesText, setNamesText }) {
+  const names = useMemo(() => parseNames(namesText), [namesText]);
+  const [groupCount, setGroupCount] = useState("2");
+  const [groups, setGroups] = useState(null);
+  const gc = Math.max(parseInt(groupCount) || 0, 0);
+  const valid = gc >= 2 && names.length >= gc;
+
+  const shuffle = () => {
+    if (!valid) return;
+    const arr = [...names];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    const g = Array.from({ length: gc }, () => []);
+    arr.forEach((name, i) => g[i % gc].push(name));
+    setGroups(g);
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, justifyContent: "center" }}>
+        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>分成</span>
+        <button
+          onClick={() => setGroupCount(String(Math.max(gc - 1, 2)))}
+          style={{ width: 42, height: 42, borderRadius: 12, border: `1.5px solid ${C.line}`, background: "transparent", color: C.gold, fontSize: 20, fontWeight: 900, cursor: "pointer" }}
+        >
+          −
+        </button>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={2}
+          value={groupCount}
+          onChange={(e) => setGroupCount(e.target.value)}
+          style={{ width: 74, textAlign: "center", padding: "10px 6px", fontSize: 18, fontWeight: 900, background: "#261D3D", border: `1.5px solid ${C.line}`, borderRadius: 12, color: C.ink, outline: "none", boxSizing: "border-box" }}
+        />
+        <button
+          onClick={() => setGroupCount(String(Math.max(gc + 1, 2)))}
+          style={{ width: 42, height: 42, borderRadius: 12, border: `1.5px solid ${C.line}`, background: "transparent", color: C.gold, fontSize: 20, fontWeight: 900, cursor: "pointer" }}
+        >
+          ＋
+        </button>
+        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>組</span>
+      </div>
+
+      <button
+        onClick={shuffle}
+        disabled={!valid}
+        style={{
+          width: "100%",
+          padding: "15px 0",
+          borderRadius: 16,
+          border: "none",
+          background: !valid ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
+          color: !valid ? C.sub : "#3A2B00",
+          fontSize: 18,
+          fontWeight: 900,
+          cursor: !valid ? "default" : "pointer",
+          marginBottom: 18,
+          letterSpacing: 2,
+        }}
+      >
+        {gc < 2 ? "至少分 2 組" : names.length < gc ? "名單人數要 ≥ 組數" : "隨機分組 🔀"}
+      </button>
+
+      {groups && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+          {groups.map((g, i) => (
+            <div key={i} style={{ background: "#261D3D", border: `1.5px solid ${C.line}`, borderRadius: 14, padding: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 900, color: WHEEL_COLORS[i % WHEEL_COLORS.length], marginBottom: 6 }}>
+                第 {i + 1} 組（{g.length} 人）
+              </div>
+              <div style={{ fontSize: 15, color: C.ink, fontWeight: 700, lineHeight: 1.8 }}>
+                {g.join("、")}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ fontSize: 13, color: C.sub, fontWeight: 700, marginBottom: 6 }}>
+        參加名單（一行一個，共 {names.length} 位）
+      </div>
+      <textarea
+        value={namesText}
+        onChange={(e) => setNamesText(e.target.value)}
+        rows={6}
+        style={{
+          width: "100%",
+          boxSizing: "border-box",
+          background: "#261D3D",
+          border: `1.5px solid ${C.line}`,
+          borderRadius: 14,
+          color: C.ink,
+          fontSize: 16,
+          padding: 12,
+          outline: "none",
+          resize: "vertical",
+          fontFamily: "inherit",
+          lineHeight: 1.7,
+        }}
+      />
+    </div>
+  );
+}
+
+// ===== 骰子 =====
+const PIPS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function DieFace({ value, style }) {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        width: 84,
+        height: 84,
+        background: "linear-gradient(145deg,#FFFFFF,#E2DDEF)",
+        borderRadius: 16,
+        border: "1px solid #C9C2DC",
+        boxShadow: "inset 0 -4px 8px rgba(0,0,0,.10)",
+        display: "grid",
+        gridTemplateColumns: "repeat(3,1fr)",
+        gridTemplateRows: "repeat(3,1fr)",
+        padding: 11,
+        boxSizing: "border-box",
+        backfaceVisibility: "hidden",
+        ...style,
+      }}
+    >
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {PIPS[value].includes(i) && (
+            <div
+              style={{
+                width: 13,
+                height: 13,
+                borderRadius: "50%",
+                background: value === 1 ? "#C0392B" : "#2A2140",
+                boxShadow: "inset 0 2px 3px rgba(0,0,0,.35)",
+              }}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const ORIENT = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
+
+function Dice() {
+  const [count, setCount] = useState(2);
+  const makeDie = () => {
+    const v = 1 + Math.floor(Math.random() * 6);
+    return { v, x: ORIENT[v][0], y: ORIENT[v][1] };
+  };
+  const [dice, setDice] = useState(() => [makeDie(), makeDie()]);
+  const [rolling, setRolling] = useState(false);
+
+  const roll = () => {
+    if (rolling) return;
+    setRolling(true);
+    setDice((arr) =>
+      arr.map((d) => {
+        const v = 1 + Math.floor(Math.random() * 6);
+        const spinsX = 360 * (2 + Math.floor(Math.random() * 3));
+        const spinsY = 360 * (2 + Math.floor(Math.random() * 3));
+        const baseX = Math.ceil((d.x + 1) / 360) * 360;
+        const baseY = Math.ceil((d.y + 1) / 360) * 360;
+        return { v, x: baseX + spinsX + ORIENT[v][0], y: baseY + spinsY + ORIENT[v][1] };
+      })
+    );
+    setTimeout(() => setRolling(false), 1500);
+  };
+
+  const changeCount = (k) => {
+    setCount(k);
+    setDice(Array.from({ length: k }, makeDie));
+  };
+
+  const total = dice.reduce((s, d) => s + d.v, 0);
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, justifyContent: "center" }}>
+        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>骰子數</span>
+        {[1, 2, 3, 4, 5, 6].map((k) => (
+          <button
+            key={k}
+            onClick={() => changeCount(k)}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              border: `1.5px solid ${count === k ? C.gold : C.line}`,
+              background: count === k ? C.gold : "transparent",
+              color: count === k ? "#3A2B00" : C.sub,
+              fontSize: 16,
+              fontWeight: 900,
+              cursor: "pointer",
+            }}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+
+      <div
+        onClick={roll}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 26,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: "34px 12px",
+          background: "#261D3D",
+          border: `1.5px solid ${C.line}`,
+          borderRadius: 20,
+          marginBottom: 16,
+          cursor: "pointer",
+          minHeight: 130,
+        }}
+      >
+        {dice.map((d, i) => (
+          <div key={i} style={{ width: 84, height: 84, perspective: 420 }}>
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                position: "relative",
+                transformStyle: "preserve-3d",
+                transform: `rotateX(${d.x}deg) rotateY(${d.y}deg)`,
+                transition: `transform ${1.2 + i * 0.12}s cubic-bezier(.18,.75,.22,1)`,
+              }}
+            >
+              <DieFace value={1} style={{ transform: "translateZ(42px)" }} />
+              <DieFace value={6} style={{ transform: "rotateY(180deg) translateZ(42px)" }} />
+              <DieFace value={3} style={{ transform: "rotateY(90deg) translateZ(42px)" }} />
+              <DieFace value={4} style={{ transform: "rotateY(-90deg) translateZ(42px)" }} />
+              <DieFace value={2} style={{ transform: "rotateX(90deg) translateZ(42px)" }} />
+              <DieFace value={5} style={{ transform: "rotateX(-90deg) translateZ(42px)" }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ textAlign: "center", marginBottom: 18 }}>
+        <span style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>總點數　</span>
+        <span style={{ fontSize: 34, fontWeight: 900, color: C.gold, fontVariantNumeric: "tabular-nums" }}>
+          {rolling ? "…" : total}
+        </span>
+      </div>
+
+      <button
+        onClick={roll}
+        disabled={rolling}
+        style={{
+          width: "100%",
+          padding: "15px 0",
+          borderRadius: 16,
+          border: "none",
+          background: rolling ? "#4A3D6B" : `linear-gradient(135deg, ${C.gold}, #F2A03D)`,
+          color: rolling ? C.sub : "#3A2B00",
+          fontSize: 18,
+          fontWeight: 900,
+          cursor: rolling ? "default" : "pointer",
+          letterSpacing: 2,
+        }}
+      >
+        {rolling ? "擲骰中…" : "擲骰子 🎲"}
+      </button>
+      <div style={{ fontSize: 12.5, color: C.sub, textAlign: "center", marginTop: 10 }}>
+        點骰子區域也可以直接擲
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState("wheel");
+  const [namesText, setNamesText] = useState(DEFAULT_NAMES);
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: `radial-gradient(1200px 600px at 50% -10%, #3A2D57, ${C.bg})`,
+        fontFamily: "'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif",
+        padding: "28px 16px 48px",
+        boxSizing: "border-box",
+      }}
+    >
+      <div style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 22 }}>
+          <div style={{ fontSize: 12, letterSpacing: 5, color: C.gold, fontWeight: 800 }}>TOOLMAN</div>
+          <h1 style={{ margin: "4px 0 0", fontSize: 28, fontWeight: 900, color: C.ink }}>工具人</h1>
+          <div style={{ fontSize: 14, color: C.sub, marginTop: 4 }}>轉盤抽籤・隨機分組・線上骰子</div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, background: "rgba(0,0,0,.25)", borderRadius: 14, padding: 4, marginBottom: 22 }}>
+          {[
+            ["wheel", "🎰 轉盤"],
+            ["group", "👥 分組"],
+            ["dice", "🎲 骰子"],
+          ].map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              style={{
+                flex: 1,
+                padding: "11px 0",
+                borderRadius: 11,
+                border: "none",
+                background: tab === k ? C.card : "transparent",
+                color: tab === k ? C.ink : C.sub,
+                fontSize: 15,
+                fontWeight: 800,
+                cursor: "pointer",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "wheel" && <Wheel namesText={namesText} setNamesText={setNamesText} />}
+        {tab === "group" && <Grouper namesText={namesText} setNamesText={setNamesText} />}
+        {tab === "dice" && <Dice />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
